@@ -84,7 +84,7 @@ When vtsls starts, it asks to watch the project files (`workspace/didChangeWatch
 | telescope | `lazy = false` with no documented reason | `cmd = "Telescope"` + its keymaps |
 | nvim-cmp | at startup | `event = "InsertEnter"` |
 | harpoon | at startup (keymaps defined in `config`) | `keys` |
-| nvim-lspconfig, mason, mason-lspconfig | at startup | `event = { "BufReadPre", "BufNewFile" }`, mason as a dependency so its PATH is ready before the first server. mason-lspconfig also carries `lazy = true`: a spec without a trigger is a root and lazy loads it at startup even if it is a dependency of another (22 ms) |
+| nvim-lspconfig, mason, mason-lspconfig | at startup | `lazy = true`, loaded by `config.servers` (D-23), mason as a dependency so its PATH is ready before the first server. mason-lspconfig also carries `lazy = true`: a spec without a trigger is a root and lazy loads it at startup even if it is a dependency of another (22 ms) |
 | nvim-window-picker | at startup | `lazy = true`; neo-tree requires it with `require` when `w` is used |
 | `material_folders` (4,600 lines, ~9 ms) | when reading the neo-tree spec | on the first render of a folder |
 | nvim-lsp-file-operations | only when pressing `<leader>e` | `event = "VeryLazy"` |
@@ -183,7 +183,6 @@ In review-mode, the fixes and their reasons are in `review-mode/docs/decisions.m
 
 What remains pending, with the reason:
 
-- **mason-lspconfig's `automatic_enable`** enables every server installed with mason (pyright is enabled even though the config does not mention it). Deciding which servers start is up to the owner.
 - **review-mode's `sidebar._refresh`** does a `Neotree refresh` on every comment change, for a 💬 marker that no renderer draws. With D-01 that refresh costs about 18 ms; removing it or finishing the marker is a decision about the feature.
 - **The comments gutter** draws with the saved `lnum` while the highlight follows the extmark: when inserting lines without saving, the bracket stays one line off until saved. Fixing it touches the function that is evaluated for every line on every redraw.
 
@@ -258,3 +257,38 @@ Fixing that from outside required patching several private render-markdown funct
 - **With review:** the preview listens to `view:changed` and closes when review goes to split. Opening the preview with review in split switches review to normal. The inline view coexists with the preview, because it is drawn over the raw file.
 
 **Verified:** `tests/run.sh` runs 29 checks with real keys, three times in a row with no failures. With an expectation changed on purpose, the script reports the failure and exits with code 1.
+
+## D-23 · Language servers start with the first edit, Copilot by hand
+
+`lua/config/servers.lua`.
+
+Measured on 2026-12-19 in FastCase with five files of `apps/portal`, as PSS of every process of one session: 2,654 MB, of which Neovim was 45 MB. ESLint took 836 MB, Copilot 779, TypeScript 664 and Tailwind 327. Rewriting anything of ours in a faster language would not move those figures.
+
+Opening and reading a file starts nothing: colors come from treesitter and git marks from gitsigns. The code servers start on the first insert in a source file and Tailwind when a line with classes is written, so reviewing never pays for them and nobody has to remember a key. `<leader>tl` switches them off (and keeps them off) or on. Copilot only starts with `<leader>tc`, because it costs more than all the others together. nvim-lspconfig and copilot.vim are `lazy = true` and load when first needed. `automatic_enable` of mason-lspconfig is off, because it enabled every installed server. Copilot runs the server bundled with the plugin (`copilot_version = false`), which drops the `npm exec` process and the registry lookup. Its server took 770 MB even in a project of one file.
+
+| Session in FastCase | Memory |
+|---|---|
+| Before, everything started with the first file | 2,654 MB |
+| Reading and reviewing (nothing on) | 30 MB |
+| Code servers on | 400 MB |
+| Code, Tailwind and Copilot on | 1,673 MB |
+
+Startup of a `.tsx` file in an empty folder went from about 380 ms to 170 ms, and of a `.ts` file from about 200 ms to 145 ms. Comparing both versions needs the machine idle: the servers of one run are still shutting down during the next one.
+
+cmp-nvim-lsp only looks for servers on `InsertEnter`, and here they attach during the first one. `LspAttach` fires that group again while typing; without it the completion menu stayed empty until leaving insert.
+
+## D-24 · Native TypeScript when the project has it, vtsls otherwise
+
+`lua/config/typescript.lua` and `lua/plugins/lspconfig.lua`.
+
+TypeScript 7 ships its own language server (`tsc --lsp --stdio`). In FastCase it took 226 to 340 MB against 516 to 664 MB of vtsls with its helpers, and reported a type error in 2.4 s against 9.2 s. Upstream still lists its language service as in progress, so vtsls stays for every project without TypeScript 7. vtsls runs with `useSyntaxServer = "never"` and without automatic type acquisition, which drops two processes.
+
+The native server exits with code 1 when it is stopped, also with a `SIGTERM`, and Neovim reports that as a crash. `typescript.start_server` counts that code as success only after Neovim asked it to stop, so a real crash is still reported. It is terminated and not asked to shut down, because it keeps no state.
+
+## D-25 · ESLint runs on demand and Biome formats Biome projects
+
+`lua/config/eslint.lua` and `lua/plugins/formatting.lua`.
+
+The ESLint server with type-aware rules was the largest process. `:Eslint` runs the project's own binary on the current file and fills the quickfix list. The cost is that its warnings are not underlined while typing.
+
+Where there is a `biome.json`, `<leader>p` uses Biome and its language server starts with the code group. Prettier would have rewritten 19 of 20 files that Biome accepted.

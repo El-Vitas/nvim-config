@@ -18,19 +18,15 @@ rules:
         given: A TypeScript file with the vtsls server active
         when: The user types "Math." in insert mode
         then: The menu offers SQRT2, LOG10E and the rest of the Math members
-  - id: BR-6cd380f
+  - id: BR-419980f
     status: active
-    title: Formatting with <leader>p uses the language's formatter
+    title: ESLint runs on command and lists its findings
     rule: >-
-      <leader>p formats the file with the formatter configured for its language (Prettier for JavaScript and TypeScript,
-      StyLua for Lua) and, if there is none, with the language server. Formatting does not block the editor.
-    why: A single shortcut to format any file, with the same result the rest of the team gets with their tools.
-    supersedes: BR-b254fba
-    scenarios:
-      - title: TypeScript
-        given: A .ts file with the line "const   x=1"
-        when: The user presses <leader>p
-        then: The line becomes "const x = 1;"
+      :Eslint runs the project's ESLint on the current file and lists the problems, each one with its line and rule. It
+      does not block the editor and leaves no process behind.
+    why: Keeping ESLint resident costs hundreds of MB for warnings that are only needed before finishing.
+    context: docs/decisions.md D-25.
+    supersedes: BR-1df81ef
   - id: BR-6f5a88e
     status: active
     title: Copilot does not receive secrets files
@@ -44,6 +40,43 @@ rules:
         given: Copilot is active in the editor
         when: The user opens .env
         then: Copilot is off in that buffer
+  - id: BR-a1c5401
+    status: active
+    title: Language servers start with the first edit, Copilot only by hand
+    rule: >-
+      Opening and reading a file starts no language server; syntax colors and git marks are there anyway. The code
+      servers (types, go to definition, completion) start on the first insert in a source file, and Tailwind when a line
+      with classes is written. <leader>tl switches them all off and on; once switched off they stay off. Copilot only
+      starts with <leader>tc. The status bar says what is on, and the choice lasts until Neovim is closed.
+    why: >-
+      Servers are almost all the memory and processor time a session uses. Reviewing needs none of them, and having to
+      remember a key to start them while programming gets in the way.
+    context: docs/decisions.md D-23.
+    supersedes: BR-697f356
+    scenarios:
+      - title: Open a file to review it
+        given: A freshly opened editor
+        when: The user opens a TypeScript file and reads it
+        then: It shows its colors and git marks and no server process starts
+      - title: Start programming
+        given: A TypeScript file is open
+        when: The user enters insert mode
+        then: The code servers start without any other key
+      - title: Switched off on purpose
+        given: The user switched the servers off with <leader>tl
+        when: They type in a source file
+        then: No server starts
+  - id: BR-b3ff1cf
+    status: active
+    title: Formatting with <leader>p uses the formatter of the project
+    rule: >-
+      <leader>p formats the file with the formatter the project uses: Biome for JavaScript and TypeScript in a project
+      that configures it and Prettier otherwise, StyLua for Lua and, if there is none, the language server. Formatting
+      does not block the editor.
+    why: >-
+      The result has to be the one the rest of the team gets with their tools. Prettier rewrote files that a Biome
+      project considered already formatted.
+    supersedes: BR-6cd380f
   - id: BR-e1b381c
     status: active
     title: Copilot is accepted with Ctrl+j and does not take over Tab
@@ -63,6 +96,15 @@ rules:
         given: Copilot shows a suggestion and the autocompletion menu is open
         when: The user presses Tab
         then: The next menu item is selected and the Copilot suggestion is not inserted
+  - id: BR-1df81ef
+    status: superseded
+    title: ESLint runs when asked and lists its findings
+    rule: >-
+      <leader>fl runs the project's ESLint on the current file and lists the problems, each one with its line and rule.
+      It does not block the editor and leaves no process behind.
+    why: Keeping ESLint resident costs hundreds of MB for warnings that are only needed before finishing.
+    context: docs/decisions.md D-25.
+    superseded_by: BR-419980f
   - id: BR-3721cab
     status: superseded
     title: Copilot se acepta con Ctrl+j y no se adueña de Tab
@@ -110,6 +152,41 @@ rules:
         given: Un archivo TypeScript con el servidor vtsls activo
         when: El usuario escribe "Math." en modo insert
         then: El menú ofrece SQRT2, LOG10E y el resto de miembros de Math
+  - id: BR-697f356
+    status: superseded
+    title: Language servers and Copilot start only when asked
+    rule: >-
+      Opening the editor or a file starts no language server and no Copilot. <leader>tl switches the code servers on and
+      off (types, go to definition, completion), <leader>tw Tailwind and <leader>tc Copilot. The status bar says which
+      are on, and the choice lasts until Neovim is closed.
+    why: >-
+      They are almost all the memory and processor time a session uses, and most of the time the editor is used to
+      review, which needs none of them.
+    context: docs/decisions.md D-23.
+    superseded_by: BR-a1c5401
+    scenarios:
+      - title: Open a file to review it
+        given: A freshly opened editor
+        when: The user opens a TypeScript file
+        then: No server process starts and the status bar says they are off
+      - title: Start programming
+        given: A TypeScript file is open
+        when: The user presses <leader>tl
+        then: Type errors, go to definition and completion work on that file
+  - id: BR-6cd380f
+    status: superseded
+    title: Formatting with <leader>p uses the language's formatter
+    rule: >-
+      <leader>p formats the file with the formatter configured for its language (Prettier for JavaScript and TypeScript,
+      StyLua for Lua) and, if there is none, with the language server. Formatting does not block the editor.
+    why: A single shortcut to format any file, with the same result the rest of the team gets with their tools.
+    supersedes: BR-b254fba
+    superseded_by: BR-b3ff1cf
+    scenarios:
+      - title: TypeScript
+        given: A .ts file with the line "const   x=1"
+        when: The user presses <leader>p
+        then: The line becomes "const x = 1;"
   - id: BR-b254fba
     status: superseded
     title: Formatear con <leader>p usa el formateador del lenguaje

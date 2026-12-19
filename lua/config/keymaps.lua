@@ -69,6 +69,10 @@ local GROUPS = {
         { "hh", "menu (harpoon list)" },
         { "1…4", "jump to mark N" },
       } },
+      { "SERVERS (start when you type)", {
+        { "tl", "language servers on / off" },
+        { "tc", "Copilot on / off" },
+      } },
       { "LSP & FORMAT", {
         { "ca", "code action" },
         { "th", "toggle inlay hints" },
