@@ -3,6 +3,16 @@ name: Startup and loading
 purpose: What loads when Neovim opens and what is deferred until it is used.
 scope: cross-cutting
 rules:
+  - id: BR-4459059
+    status: active
+    title: What is not used is not loaded
+    rule: >-
+      When Neovim opens, the finder, autocompletion, harpoon, the language servers and Copilot are not loaded; each one
+      is loaded the first time it is used (its shortcut or insert mode). The tree is loaded at startup, because opening
+      a directory (nvim .) shows it.
+    why: Every extra tool loaded lengthens startup and takes memory even if the session never uses it.
+    context: docs/decisions.md D-06 and D-23.
+    supersedes: BR-c2c79fe
   - id: BR-b940e7d
     status: active
     title: Opening a JavaScript project does not freeze the editor
@@ -19,27 +29,6 @@ rules:
         given: A project with 38,000 folders, including node_modules
         when: The user opens a .ts file and presses <leader>e right away
         then: The tree opens in under 100 ms
-  - id: BR-c2c79fe
-    status: active
-    title: What is not used is not loaded at startup
-    rule: >-
-      When Neovim opens, the finder, autocompletion, harpoon and the language servers are not loaded; each one is loaded
-      the first time it is used (its shortcut, insert mode or the first file opened). The tree is loaded at startup,
-      because opening a directory (nvim .) shows it.
-    why: Every extra tool loaded lengthens startup even if the session never uses it.
-    context: >-
-      Startup is dominated by opening the first file (syntax highlighting and review-mode), about 265 ms in FastCase.
-      See D-06.
-    supersedes: BR-8f31f0c
-    scenarios:
-      - title: Open without files
-        given: Neovim just opened with no arguments
-        when: The loaded plugins are checked
-        then: The finder, autocompletion and harpoon are not loaded
-      - title: First use
-        given: The finder is not loaded
-        when: The user presses <leader>ff
-        then: The finder loads and opens
   - id: BR-21dae81
     status: superseded
     title: Abrir un proyecto JavaScript no congela el editor
@@ -77,3 +66,25 @@ rules:
         given: El buscador no está cargado
         when: El usuario aprieta <leader>ff
         then: El buscador se carga y abre
+  - id: BR-c2c79fe
+    status: superseded
+    title: What is not used is not loaded at startup
+    rule: >-
+      When Neovim opens, the finder, autocompletion, harpoon and the language servers are not loaded; each one is loaded
+      the first time it is used (its shortcut, insert mode or the first file opened). The tree is loaded at startup,
+      because opening a directory (nvim .) shows it.
+    why: Every extra tool loaded lengthens startup even if the session never uses it.
+    context: >-
+      Startup is dominated by opening the first file (syntax highlighting and review-mode), about 265 ms in FastCase.
+      See D-06.
+    supersedes: BR-8f31f0c
+    superseded_by: BR-4459059
+    scenarios:
+      - title: Open without files
+        given: Neovim just opened with no arguments
+        when: The loaded plugins are checked
+        then: The finder, autocompletion and harpoon are not loaded
+      - title: First use
+        given: The finder is not loaded
+        when: The user presses <leader>ff
+        then: The finder loads and opens
