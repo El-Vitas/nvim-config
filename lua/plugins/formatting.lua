@@ -1,3 +1,9 @@
+-- A project that configures Biome is formatted with Biome; prettier would rewrite it.
+local function web_formatter(bufnr)
+  if vim.fs.root(bufnr, { "biome.json", "biome.jsonc" }) then return { "biome" } end
+  return { "prettier" }
+end
+
 return {
   {
     "stevearc/conform.nvim",
@@ -6,10 +12,10 @@ return {
     },
     opts = {
       formatters_by_ft = {
-        javascript = { "prettier" },
-        typescript = { "prettier" },
-        typescriptreact = { "prettier" },
-        javascriptreact = { "prettier" },
+        javascript = web_formatter,
+        typescript = web_formatter,
+        typescriptreact = web_formatter,
+        javascriptreact = web_formatter,
         lua = { "stylua" },
       },
     },
