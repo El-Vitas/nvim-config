@@ -34,6 +34,7 @@ require("config.keymaps")
 require("config.buffers") -- limit on open buffers (queue of 5)
 require("config.open").setup() -- images / PDF: system viewer + preview
 require("config.hidden").setup() -- single "hidden files" state (tree + telescope)
+require("config.servers").setup() -- language servers and Copilot, off until asked
 
 -- Setup lazy.nvim
 require("lazy").setup({

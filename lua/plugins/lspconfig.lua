@@ -1,10 +1,8 @@
 return {
   {
     "neovim/nvim-lspconfig",
-    -- On opening the first file (not on an empty `nvim`). BufReadPre arrives before
-    -- the buffer's FileType, so `vim.lsp.enable` is registered in
-    -- time for that same file.
-    event = { "BufReadPre", "BufNewFile" },
+    -- Loaded by `config.servers` the first time a server group is switched on (D-23).
+    lazy = true,
     dependencies = {
       "hrsh7th/cmp-nvim-lsp",
       "williamboman/mason.nvim", -- puts mason's binaries on the PATH
@@ -67,7 +65,7 @@ return {
       -- documentation and additional edits when confirming an item).
       vim.lsp.config("*", { capabilities = capabilities })
 
-      -- vtsls: only the functions' return type as an inlay hint.
+      -- TypeScript: only the functions' return type as an inlay hint.
       local ts_inlay_hints = {
         parameterNames = { enabled = "none" },
         variableTypes = { enabled = false },
@@ -75,7 +73,34 @@ return {
         propertyDeclarationTypes = { enabled = false },
         functionLikeReturnTypes = { enabled = true },
       }
+      -- A project with the native TypeScript uses its server; any other one uses vtsls (D-24).
+      local typescript = require("config.typescript")
+      local vtsls_root_dir = vim.lsp.config.vtsls.root_dir
       vim.lsp.config("vtsls", {
+        root_dir = function(bufnr, on_dir)
+          if typescript.native(vim.api.nvim_buf_get_name(bufnr)) then return end
+          vtsls_root_dir(bufnr, on_dir)
+        end,
+        settings = {
+          typescript = {
+            inlayHints = ts_inlay_hints,
+            -- No second tsserver just for syntax, and no background download of types.
+            tsserver = { useSyntaxServer = "never" },
+            disableAutomaticTypeAcquisition = true,
+          },
+          javascript = { inlayHints = ts_inlay_hints },
+        },
+      })
+      vim.lsp.config("ts_native", {
+        cmd = function(dispatchers, config)
+          local _, tsc = typescript.native(config.root_dir .. "/.")
+          return typescript.start_server(tsc, dispatchers, config.root_dir)
+        end,
+        filetypes = { "javascript", "javascriptreact", "typescript", "typescriptreact" },
+        root_dir = function(bufnr, on_dir)
+          local install_dir = typescript.native(vim.api.nvim_buf_get_name(bufnr))
+          if install_dir then on_dir(install_dir) end
+        end,
         settings = {
           typescript = { inlayHints = ts_inlay_hints },
           javascript = { inlayHints = ts_inlay_hints },
@@ -103,18 +128,18 @@ return {
         settings = { Lua = {} },
       })
 
-      -- Enable servers
-      vim.lsp.enable("vtsls")
-      vim.lsp.enable("eslint")
-      vim.lsp.enable("tailwindcss")
-      vim.lsp.enable("lua_ls")
-
       -- Manual keymaps and Toggle
       vim.api.nvim_create_autocmd("LspAttach", {
         group = vim.api.nvim_create_augroup("UserLspAttach", { clear = true }),
         callback = function(args)
           local client = vim.lsp.get_client_by_id(args.data.client_id)
           local bufnr = args.buf
+
+          -- cmp-nvim-lsp only looks for servers on InsertEnter. One that attaches while already
+          -- typing, as they do on the first insert (D-23), would stay out of the menu until the next.
+          if vim.api.nvim_get_mode().mode:sub(1, 1) == "i" then
+            vim.api.nvim_exec_autocmds("InsertEnter", { group = "cmp_nvim_lsp" })
+          end
 
           if client and client.server_capabilities.inlayHintProvider then
             vim.lsp.inlay_hint.enable(true, { bufnr = bufnr })
