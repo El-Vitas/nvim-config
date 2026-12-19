@@ -54,6 +54,7 @@ local I = {
   split    = "󰯌", -- md-view_split_vertical U+F0BCC
   eye      = "󰈈", -- md-eye                U+F0208
   eye_off  = "󰈉", -- md-eye_off            U+F0209
+  server   = "󰒋", -- md-server             U+F048B
 }
 
 --- Markdown mode. Only shown in markdown buffers; elsewhere it is not information.
@@ -100,6 +101,18 @@ local function hidden_state()
   if not ok then return nil end
   if h.enabled then return I.eye .. " ignored: shown", c.gold end
   return I.eye_off .. " ignored: hidden", dim
+end
+
+--- Which server groups are running (<leader>tl, tc).
+local function server_state()
+  local ok, servers = pcall(require, "config.servers")
+  if not ok then return nil end
+  local on = {}
+  if servers.code then on[#on + 1] = "code" end
+  if servers.tailwind then on[#on + 1] = "tailwind" end
+  if servers.copilot then on[#on + 1] = "copilot" end
+  if #on == 0 then return I.server .. " off", dim end
+  return I.server .. " " .. table.concat(on, " "), c.green
 end
 
 --- Wraps a `state_fn` as a lualine component.
@@ -164,7 +177,7 @@ return {
             -- Prefer the base commit's description (subject); if there is none, the hash.
             local label = core.git.base_label
             if label and label ~= "" then
-              if #label > 32 then label = label:sub(1, 31) .. "…" end
+              if vim.fn.strchars(label) > 32 then label = vim.fn.strcharpart(label, 0, 31) .. "…" end
               return "  " .. label
             end
             return "  " .. b:sub(1, 9)
@@ -179,6 +192,7 @@ return {
         indicator(md_state),
         indicator(review_view),
         indicator(hidden_state),
+        indicator(server_state),
         -- Review agent state: green "󰚩 agent" if ON; dim gray if OFF.
         {
           function()

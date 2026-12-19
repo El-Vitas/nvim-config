@@ -30,7 +30,7 @@ Prefer to do it by hand? `git clone https://github.com/El-Vitas/nvim-config ~/.c
 | ripgrep | Grep across the project |
 | make and a C compiler | The fast fuzzy sorter (fzf-native) |
 | tree-sitter CLI | Compiling syntax parsers |
-| Node.js | The TypeScript, ESLint and Tailwind language servers |
+| Node.js | The TypeScript and Tailwind language servers |
 
 Only Neovim and git are required; without the rest, the matching feature is disabled and the editor
 still starts cleanly.
@@ -46,6 +46,10 @@ still starts cleanly.
   the file (`<space>M`).
 - **Fast.** Plugins load when first used, and opening a file never waits for treesitter or git. The
   measurements behind each choice are in `docs/decisions.md`.
+- **Light until you need more.** Reading a file starts no language server. They start by themselves
+  the first time you type in a source file (and Tailwind's when you write classes). `<space>tl`
+  switches them off and on, `<space>tc` does the same for Copilot, and `:Eslint` checks the current
+  file.
 
 ![The Markdown source next to its preview, which scrolls with it](docs/images/markdown.png)
 

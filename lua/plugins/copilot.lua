@@ -1,16 +1,17 @@
 return {
   {
     "github/copilot.vim",
-    -- Loads when opening any file (not only on entering insert), so that
-    -- the suggestion is already ready the first time you type.
-    event = { "BufReadPost", "BufNewFile" },
+    -- Loaded by `config.servers` (<leader>tc) or `:Copilot`: its server is hundreds of MB (D-23).
+    lazy = true,
+    cmd = "Copilot",
     -- The variables go in `init` (BEFORE the plugin loads): `plugin/copilot.vim`
     -- maps <Tab> at load time if `copilot_no_tab_map` does not exist yet.
     -- Defining them in `config` was too late and left that <Tab> mapped globally.
     init = function()
       vim.g.copilot_no_tab_map = true
       vim.g.copilot_assume_mapped = true
-      vim.g.copilot_enabled = 1 -- always on
+      -- Runs the server bundled with the plugin: no `npm exec` process nor registry lookup.
+      vim.g.copilot_version = false
       -- Copilot sends the text of every open buffer to GitHub. Secret files
       -- do not leave the machine: `.env` by filetype (keeps copilot's
       -- defaults for the rest) and keys/credentials by name.

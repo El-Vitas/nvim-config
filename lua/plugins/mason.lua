@@ -1,7 +1,6 @@
--- mason installs the LSP servers; mason-lspconfig ensures and enables them.
--- Both are loaded as dependencies of nvim-lspconfig (see lspconfig.lua), when
--- the first file is opened: that way mason's PATH is already set up when the
--- first server starts, and with a bare `nvim` (no files) they are not loaded.
+-- mason installs the LSP servers; mason-lspconfig ensures they are there.
+-- Both are loaded as dependencies of nvim-lspconfig (see lspconfig.lua), when a
+-- server group is switched on: mason's PATH is set up before the first server starts.
 return {
   {
     "williamboman/mason.nvim",
@@ -16,9 +15,9 @@ return {
     lazy = true,
     dependencies = { "williamboman/mason.nvim" },
     opts = {
-      ensure_installed = { "vtsls", "tailwindcss", "eslint", "lua_ls" },
-      -- (v2 no longer has `automatic_installation`; `automatic_enable`, which comes
-      -- on by default, runs `vim.lsp.enable` on everything installed with mason.)
+      ensure_installed = { "vtsls", "tailwindcss", "lua_ls" },
+      -- On by default it would start every installed server, against `config.servers`.
+      automatic_enable = false,
     },
   },
 }
