@@ -31,6 +31,20 @@ rules:
         given: One comment covers lines 1 to 5 and another covers only line 3
         when: The user edits with the cursor on line 3
         then: The line 3 comment changes and the 1 to 5 comment stays the same
+  - id: BR-77a8433
+    status: active
+    title: Comments and agent threads fit a narrow terminal
+    rule: >-
+      On a narrow terminal the comment editor, the peek card with the agent thread, the comment list and the comment
+      badges fit the available width: text wraps or is shortened with an ellipsis and the actions stay visible.
+      Notifications fit the screen instead of asking to press Enter.
+    why: Comments and agent replies are read and written from a phone; fixed-width dialogs were cut off.
+    context: Technical decision in docs/decisions.md (D-30). Verified by tests/e2e/narrow.lua and tests/comments/mode_spec.lua.
+    scenarios:
+      - title: Writing and reading a comment on a phone
+        given: The terminal is 52 columns wide
+        when: The user opens the comment editor and later the peek card with an agent reply
+        then: Both fit the width, the text is readable and the actions are visible
   - id: BR-af96dfc
     status: active
     title: What the agent sends is validated and never overwrites unsaved work

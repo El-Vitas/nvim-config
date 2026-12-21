@@ -14,6 +14,19 @@ return {
       defaults = {
         -- This makes Telescope look a bit more modern (VS Code style)
         path_display = { "truncate" },
+        layout_strategy = "flex",
+        sorting_strategy = "ascending",
+        layout_config = {
+          flip_columns = 100,
+          flip_lines = 10,
+          horizontal = { prompt_position = "top" },
+          vertical = {
+            width = function(_, cols) return cols end,
+            height = function(_, _, lines) return lines end,
+            prompt_position = "top",
+            preview_cutoff = 100,
+          },
+        },
       }
     })
     -- If the build failed (no make/gcc), Telescope keeps going with the Lua

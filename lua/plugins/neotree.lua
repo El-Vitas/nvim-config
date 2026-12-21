@@ -1,6 +1,7 @@
 -- ── Folder icons by NAME, nf-md-folder-* (line-art, crisp in 1 color) ──
 -- Native Nerd Font (NOT a patched font). Color per type via ReviewMat* highlights
 -- (defined in onedarkpro). Files via nvim-web-devicons.
+local screen = require("config.screen")
 local MAT_HL = {
   blue = "ReviewMatBlue", green = "ReviewMatGreen", yellow = "ReviewMatYellow",
   red = "ReviewMatRed", purple = "ReviewMatPurple", orange = "ReviewMatOrange",
@@ -77,13 +78,12 @@ local function material_folders()
 end
 
 -- Terminal-aware provider:
---  • Ghostty → Material 2-color icons (COLR, closed/open), WITHOUT forcing a highlight
---    (the font brings its own colors).
---  • alacritty/others → nf-md line-art (1 color per type via highlight).
---  • FILES → always nvim-web-devicons.
+--  • Wide with MaterialFolders → Material color icons (its F2xxx PUA is not in JetBrains Mono Nerd Font).
+--  • Narrow → nf-md folder icons with color highlight (works in the phone's JetBrains Mono Nerd Font).
+--  • Files → nvim-web-devicons.
 local function icon_provider(icon, node, state)
   if node.type == "directory" then
-    local MF = material_folders()
+    local MF = not screen.is_narrow() and material_folders() or false
     if MF then
       -- Material CBDT icons (color). They work in ghostty and (via CBDT fallback,
       -- like emoji) in alacritty too. The MaterialFolders font brings the color.
@@ -172,11 +172,56 @@ local function find_neotree_win()
   end
 end
 
+-- The tree has a fixed width, so on a narrow terminal (a phone attached through Herdr) it
+-- leaves no room for the code. Why: docs/decisions.md#d-27 and #d-29
+local tree_hidden_by_width = false
+
+local function tree_position(win)
+  local ok, pos = pcall(vim.api.nvim_buf_get_var, vim.api.nvim_win_get_buf(win), "neo_tree_position")
+  return ok and pos or nil
+end
+
+local function open_tree_at_width(source, action, extra)
+  local exec = extra or {}
+  exec.source = source
+  exec.action = action
+  exec.position = screen.is_narrow() and "current" or "right"
+  nt_exec(exec)
+end
+
+-- Closes the tree below the narrow threshold and reopens it, in the same mode, once the
+-- terminal is wide again. A tree opened by hand on a narrow terminal fills it and stays open
+-- across height changes such as the phone keyboard.
+local function fit_tree_to_width()
+  local win, src = find_neotree_win()
+  if screen.is_narrow() then
+    if not win then return end
+    if tree_position(win) == "current" then return end
+    if src then vim.g.neotree_last_source = src end
+    tree_hidden_by_width = true
+    vim.cmd("Neotree close")
+    return
+  end
+  if win and tree_position(win) == "current" then
+    if src then vim.g.neotree_last_source = src end
+    vim.cmd("Neotree close")
+    nt_exec({ source = vim.g.neotree_last_source or "filesystem", action = "show", position = "right" })
+    return
+  end
+  if tree_hidden_by_width then
+    tree_hidden_by_width = false
+    if win then return end
+    nt_exec({ source = vim.g.neotree_last_source or "filesystem", action = "show", position = "right" })
+  end
+end
+
 -- Saves the sidebar state ONLY on exit (VimLeavePre): if a tree is open,
 -- its source + expanded folders; otherwise it sets open=false so it is NOT
 -- reopened next time. (No per-render cost.)
 local function save_sidebar()
   local _, src = find_neotree_win()
+  -- A tree hidden only because the terminal is narrow still counts as open.
+  if not src and tree_hidden_by_width then src = vim.g.neotree_last_source end
   local data = { open = false }
   if src then
     local ok_mgr, mgr = pcall(require, "neo-tree.sources.manager")
@@ -214,6 +259,11 @@ local function restore_sidebar()
   local st = mgr.get_state(data.source)
   if st and data.folders and #data.folders > 0 then
     st.force_open_folders = data.folders
+  end
+  if screen.is_narrow() then
+    vim.g.neotree_last_source = data.source
+    tree_hidden_by_width = true
+    return
   end
   -- Single path: honors the base (git_base) if the source is git_status.
   nt_exec({ source = data.source, action = "show", position = "right" })
@@ -259,6 +309,7 @@ end
 -- source (filesystem / git_status) and closes it; otherwise it reopens EXACTLY that
 -- source. So <leader>e never switches from "changed git" to normal on its own.
 local function toggle_tree()
+  tree_hidden_by_width = false
   local win, src = find_neotree_win()
   if win then
     if src then vim.g.neotree_last_source = src end
@@ -268,7 +319,7 @@ local function toggle_tree()
   -- Single path (nt_exec): if we reopen git_status, it honors the review base
   -- (git_base). It used to use `Neotree action=show` (string, no git_base) →
   -- it reopened in plain git status ignoring the base. THAT was the bug.
-  nt_exec({ source = vim.g.neotree_last_source or "filesystem", action = "show", position = "right" })
+  open_tree_at_width(vim.g.neotree_last_source or "filesystem", "show")
 end
 
 -- <leader>E: reveal the current file in the tree, HONORING the open source:
@@ -300,7 +351,7 @@ local function reveal_in_tree()
   end
   -- Single path: reveal honoring the base (nt_exec injects git_base for
   -- git_status → the tree keeps showing the diff vs the commit, not the plain one).
-  nt_exec({ action = "reveal", source = src, position = "right", reveal_file = file })
+  open_tree_at_width(src, "reveal", { reveal_file = file })
 end
 
 return {
@@ -361,6 +412,15 @@ return {
           end
         end,
       })
+      -- Remember the tree source even when it is opened by review's <leader>s or closed with q.
+      vim.api.nvim_create_autocmd({ "BufEnter", "BufWinEnter" }, {
+        group = grp,
+        callback = function(a)
+          if vim.bo[a.buf].filetype ~= "neo-tree" then return end
+          local ok, src = pcall(vim.api.nvim_buf_get_var, a.buf, "neo_tree_source")
+          if ok and src then vim.g.neotree_last_source = src end
+        end,
+      })
 
       -- Sidebar persistence: save on exit, restore once startup has settled
       -- (deferred ~120ms so it does not compete with session / LSP / treesitter
@@ -369,6 +429,7 @@ return {
         group = grp,
         callback = save_sidebar,
       })
+      vim.api.nvim_create_autocmd("VimResized", { group = grp, callback = fit_tree_to_width })
       local function restore_soon()
         vim.defer_fn(restore_sidebar, 120)
       end
@@ -464,11 +525,15 @@ return {
               end
             end
             if has_float then return end -- a floating modal/peek is open → do not touch
-            if #normal == 1 and vim.bo[vim.api.nvim_win_get_buf(normal[1])].filetype == "neo-tree" then
-              if #vim.api.nvim_list_tabpages() > 1 then
-                pcall(vim.api.nvim_win_close, normal[1], false) -- other tabs → close only this one
-              else
-                vim.cmd("confirm quit") -- last tab → close nvim
+            if #normal == 1 then
+              local only = normal[1]
+              local only_buf = vim.api.nvim_win_get_buf(only)
+              if vim.bo[only_buf].filetype == "neo-tree" and tree_position(only) ~= "current" then
+                if #vim.api.nvim_list_tabpages() > 1 then
+                  pcall(vim.api.nvim_win_close, only, false) -- other tabs → close only this one
+                else
+                  vim.cmd("confirm quit") -- last tab → close nvim
+                end
               end
             end
           end)
@@ -509,6 +574,8 @@ return {
         position = "right",
         width = 34,
         mappings = {
+          -- Space is the leader: without this Neo-tree's default mapping treats it as toggle_node.
+          ["<space>"] = "noop",
           ["Z"] = "expand_all_nodes", -- expand all (z already collapses all)
           -- `H` keeps its ergonomics but goes through the GLOBAL state, so that
           -- Telescope finds out. The native `toggle_hidden` only changes
