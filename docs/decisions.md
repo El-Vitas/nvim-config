@@ -292,3 +292,77 @@ The native server exits with code 1 when it is stopped, also with a `SIGTERM`, a
 The ESLint server with type-aware rules was the largest process. `:Eslint` runs the project's own binary on the current file and fills the quickfix list. The cost is that its warnings are not underlined while typing.
 
 Where there is a `biome.json`, `<leader>p` uses Biome and its language server starts with the code group. Prettier would have rewritten 19 of 20 files that Biome accepted.
+
+## D-27 · The tree closes on a narrow terminal
+
+`lua/plugins/neotree.lua`.
+
+The tree is 34 columns wide and does not shrink. With the editor attached through the Herdr phone app, a 60-column terminal left 25 columns for the code and a 45-column one left 10. The other terminal programs rearrange themselves at that width, so Neovim looked as if it ignored the resize.
+
+On `VimResized`, `fit_tree_to_width` closes the tree below 100 columns and reopens it in the same mode when the terminal is wide again. A tree the user closed by hand stays closed: `<leader>e` clears the flag. A narrow start does not restore the saved sidebar, and quitting with the tree hidden for width still saves it as open, so the next wide session brings it back.
+
+Measured in a headless session with the changes tree open: 142 columns gave a 34-column tree and a 107-column editor, 60 and 45 columns gave an editor of the full width, and going back to 142 reopened the changes tree. The threshold is the single constant `NARROW_COLUMNS` in `lua/config/screen.lua`.
+
+## D-28 · Neovim follows the PTY size under Herdr
+
+`lua/config/terminal_size.lua`.
+
+Herdr-core 0.1.23 answers Neovim 0.12's DECRQM query for mode 2048 as supported, so Neovim enables in-band resize reports and stops handling SIGWINCH (`sigwinch_cb`). The core drops the `CSI 48;...t` reports (`herdr-core#497`, `#439`) and the phone app does not send them, so when the phone made the PTY 52x37 Neovim kept its columns at 142: the screen overlapped and `VimResized` never ran. The desktop app worked because it sends a report from its own viewer.
+
+`lua/config/terminal_size.lua` starts a 100 ms timer only in Herdr terminals (`HC_TERMINAL_ID`). It reads the PTY size with `vim.uv.tty_get_winsize` and sets `vim.o.lines` and `vim.o.columns` when they differ, which makes Neovim redraw and fire `VimResized`. Setting the two options fires two resize events; the first keeps the old width.
+
+Verified with the real config and the tree open: 142x47 gave 2 windows, a 52x37 viewer left 1 window (tree closed) with the screen redrawn at 52 columns, and going back to 142x47 reopened the tree (2 windows). In a headless terminal, 200x120 to 52x37 and back changed `&columns` and `&lines` and fired `VimResized` each time.
+
+## D-29 · The tree fills a narrow terminal when opened by hand
+
+`lua/plugins/neotree.lua`.
+
+On a narrow terminal the 34-column sidebar leaves 18 columns for the code at 52. The phone keyboard also changes the height between 37 and 18 rows on every show or hide, and the first version of D-27 treated any narrow resize as a reason to close the tree: opening `<leader>e` and hiding the keyboard closed it.
+
+`open_tree_at_width` opens the tree with `position = "current"` below 100 columns: it replaces the current buffer in the same window, fills the width, and choosing a file opens it in that window so the tree is gone and the file is full width. `fit_tree_to_width` recognizes that state from the `neo_tree_position == "current"` buffer variable: `VimResized` keeps it open across height changes and still closes a wide sidebar that narrows. `<leader>e` and `q` close it and restore the previous buffer. On a wide terminal it stays a 34-column right sidebar, and a narrow full-screen tree becomes a sidebar when the terminal becomes wide. The auto-close that quits nvim when the tree is the only window skips this full-screen case.
+
+`<leader>s` (the review sidebar) uses the same full-screen behavior through the `sidebar_position` option that `lua/plugins/review.lua` passes to review-mode. Switching between changed and all closes the previous tree before opening the new one, so the alternate buffer stays the file and closing returns to it. Review-mode remembers the last kind (`changed` / `all`): when the tree is closed, `<leader>s` opens the opposite kind and always changes mode; `q` and `<leader>e` close it. `vim.g.neotree_last_source` is refreshed when any tree buffer is entered, so `<leader>e` opens the last source even after a tree opened by review or closed with `q`.
+
+Neo-tree maps `<space>` to `toggle_node` by default, which consumed the leader prefix inside the tree. The tree window now sets `<space>` to `noop` and `screen.apply` raises `timeoutlen` to 800 ms on narrow screens (300 ms wide) so `<leader>e` and `<leader>s` work inside the tree even at phone key latency.
+
+Verified with viewers on a scratch terminal at 52x37: `<leader>e` left 1 window with the tree at 52 columns; a 52x18 viewer and back to 52x37 kept it open; choosing `.dockerignore` opened it full screen; `<leader>e` twice opened and closed the tree; a 142x47 viewer turned it into the 34-column sidebar (2 windows) and returning to 52x37 hid it. Also verified `<leader>s` toggles changed → all → changed full screen, alternating from the last kind after closing with `q`; `<leader>e` inside the tree closes it and restores the file; slow `<space>` then `s` inside the tree still switches; the tree keeps its `git_status` mode; and `<leader>E` reveals the current file in the full-screen tree.
+
+## D-30 · Phone-width layouts for search, review and the gutter
+
+`lua/plugins/telescope.lua`, `lua/config/terminal_size.lua`, `lua/config/screen.lua` and review-mode's `comments/mode.lua`, `comments/commands.lua`, `comments/render.lua`, `comments/gutter.lua`, `base/init.lua`, `sidebar/init.lua`, `views/init.lua`, `views/commands.lua`, `agent/init.lua`.
+
+At 52 columns the default layouts did not fit: Telescope left a 40-column box with code around it and prompt at the bottom; the review comment popup was 74 columns, the peek card 72, the base picker 76 and the comment list winbar about 79, so all were clipped. Split view left two columns of about 20 characters. The review gutter always replaced the statuscolumn and took 6 columns even for 2-digit line numbers; notifications longer than the screen blocked with `Press ENTER`.
+
+- Telescope uses `layout_strategy = "flex"`: below 100 columns it becomes full-screen vertical (prompt and selection at the top, no preview), and on wide screens it keeps the horizontal layout. Sorting is ascending.
+- Split view requires 100 columns (the same narrow threshold as the panels). Below that, choosing split notifies and uses inline; cycling skips split on narrow, and narrowing while split is active switches to inline.
+- Comment popup, peek card and base picker take at most `columns - 4` and fit the height; text wraps or is shortened, footer/title shortcuts stay visible, and compact list winbars are used when the full one does not fit. Comment badges shorten to the window's text width. Agent and base notifications shorten to the screen.
+- The review gutter is only installed in windows whose buffer has comments; without comments the default gutter stays (3-4 columns instead of 6). With comments its format is compact. In narrow terminals `screen.apply` sets `numberwidth` to 2 (4 when wide), `timeoutlen` to 800 (300 when wide) and resets the statuscolumn so it shrinks; `terminal_size` calls it after syncing the PTY size.
+
+Verified with real viewers at 52x37 and the fixture repo: Telescope filled 52 columns; selecting `stable.ts` opened it full screen; the comment popup was 48 columns wide and sending worked; the peek card was 48 columns with the agent reply readable and the footer visible; base picker was 48 columns; compact comment-list winbar fit; split fell back to inline; gutter went from 6 to 4 columns with no comments and the badge was truncated with `…`. The review-mode e2e `narrow.lua` covers full-screen `<leader>s`, height changes, closing back to the file, inline fallback, popup and peek widths (19 checks); unit tests cover narrow popup/peek and split fallback.
+
+## D-31 · Nerd Font icons on narrow terminals, without MaterialFolders
+
+`lua/plugins/neotree.lua`.
+
+The Herdr mobile app offers five built-in monospace fonts. The app's JetBrains Mono includes the
+Nerd Font private-use glyphs (checked against JetBrains Mono Nerd Font: the folder glyphs
+`U+F024B`/`U+F0253`, file icons, the branch arrow `U+E0A0`, the agent icon and the markdown icons
+are present), but it does not include MaterialFolders' `U+F2xxx` glyphs. The folder icons failed on
+the phone because the PC has `MaterialFolders.ttf` installed, so neo-tree chose MaterialFolders
+glyphs that the mobile font cannot draw.
+
+Below 100 columns (`config.screen.is_narrow()`), `icon_provider` skips `material_folders()` and
+uses the Nerd Font folder icons from `FOLDER_ICONS` with their color highlight, plus
+`nvim-web-devicons` for files. lualine, Telescope and render-markdown keep their Nerd Font icons.
+On a wide terminal MaterialFolders is used for folders as before.
+
+Font comparison (official font cmaps): JetBrains Mono has 1,372 glyphs and 674 symbols above
+U+2000, covering every checked symbol; Fira Code has 1,551 glyphs and 536 symbols (missing
+`U+25B8`, `U+25BE`, `U+276F`, `U+26A0`); Geist Mono 889/292; IBM Plex Mono 930/279; Roboto Mono
+876/70. The Nerd Font builds of Fira Code, IBM Plex Mono, Roboto Mono and JetBrains Mono carry the
+same Nerd icon set, and JetBrains Mono has the widest base symbol coverage, so it is the
+recommended font in the app.
+
+Verified with a 52-column viewer: the tree shows the Nerd folder and file icons (``, ``,
+`󰉓`, devicons), and the statusline shows ` master`, `󰚩` and ` typescript`. No MaterialFolders
+glyph is requested below 100 columns.

@@ -27,7 +27,7 @@ return {
       { "<leader>2", function() list():select(2) end, desc = "Harpoon: mark 2" },
       { "<leader>3", function() list():select(3) end, desc = "Harpoon: mark 3" },
       { "<leader>4", function() list():select(4) end, desc = "Harpoon: mark 4" },
-      { "<C-n>", function() list():next() end, desc = "Harpoon: next mark" },
+      { "<leader>hn", function() list():next() end, desc = "Harpoon: next mark" },
       { "<C-p>", function() list():prev() end, desc = "Harpoon: prev mark" },
     },
   }

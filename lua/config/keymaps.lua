@@ -67,6 +67,7 @@ local GROUPS = {
       { "HARPOON", {
         { "a", "add file" },
         { "hh", "menu (harpoon list)" },
+        { "hn", "next mark" },
         { "1…4", "jump to mark N" },
       } },
       { "SERVERS (start when you type)", {
@@ -109,7 +110,7 @@ local GROUPS = {
       } },
       { "HARPOON", {
         { "<C-h>", "menu (harpoon list)" },
-        { "<C-n>  <C-p>", "next / prev mark" },
+        { "<C-p>", "prev mark" },
       } },
       { "INSERT MODE", {
         { "<C-j>", "accept copilot suggestion" },

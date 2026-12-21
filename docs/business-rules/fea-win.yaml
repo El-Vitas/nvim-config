@@ -1,0 +1,79 @@
+id: FEA-WIN
+name: Terminal size
+purpose: How the editor adapts when its terminal changes size.
+scope: window
+rules:
+  - id: BR-103c68e
+    status: active
+    title: Icons stay visible on narrow terminals
+    rule: >-
+      On a terminal narrower than 100 columns, the editor uses the Nerd Font icons present in the mobile app's JetBrains
+      Mono: folders and files in the tree, statusline icons, file finder icons and rendered markdown icons.
+      MaterialFolders folder glyphs, which that font does not include, are skipped in favor of the Nerd Font folder
+      icons. On a wide terminal MaterialFolders stays.
+    why: >-
+      The phone app's JetBrains Mono carries Nerd Font glyphs but not MaterialFolders' private-use range, so folders
+      using MaterialFolders showed as boxes or disappeared on the phone.
+    context: >-
+      Technical decision in docs/decisions.md (D-31). Official font cmap comparison: JetBrains Mono has the widest
+      symbol coverage among the five app fonts.
+    supersedes: BR-0c86e51
+    scenarios:
+      - title: Opening the tree on a phone
+        given: The terminal is 52 columns wide and JetBrains Mono is selected in Herdr Mobile
+        when: The user opens the file tree
+        then: Folders and files show Nerd Font icons and no MaterialFolders glyph is requested
+      - title: Wide desktop terminal
+        given: The terminal is 142 columns wide
+        when: The user opens the file tree
+        then: Folders show the MaterialFolders icons as before
+  - id: BR-6bdd607
+    status: active
+    title: The editor follows the terminal's size
+    rule: >-
+      When the terminal changes size, Neovim redraws its screen at the new size and fires its resize event, even when
+      the terminal announced the resize mode but sends no report.
+    why: >-
+      Without this, Neovim kept drawing at the old size; on a phone the lines overlapped and the tree never closed on
+      the narrow screen.
+    context: Technical decision in docs/decisions.md (D-28). The size probe runs only inside Herdr terminals.
+    scenarios:
+      - title: Terminal narrows
+        given: Neovim is open in a wide Herdr terminal
+        when: A phone attaches and the terminal becomes 52 columns wide
+        then: Neovim resizes its screen to 52 columns and fires its resize event
+      - title: Terminal widens again
+        given: Neovim is open in a 52-column Herdr terminal
+        when: The terminal becomes 142 columns wide
+        then: Neovim resizes its screen to 142 columns and fires its resize event
+  - id: BR-a154777
+    status: active
+    title: Search and dialogs fill a narrow terminal
+    rule: >-
+      When the terminal is narrower than 100 columns, the file finder and text search fill the screen with the prompt
+      and the selected result at the top and no preview, and the review dialogs fit the width. On a wide terminal the
+      layouts remain the horizontal ones.
+    why: Centered boxes and split previews left little room for results and cut paths on a phone.
+    context: Technical decision in docs/decisions.md (D-30). Verified with real viewers at 52 columns and tests/e2e/narrow.lua.
+    scenarios:
+      - title: Finding a file on a phone
+        given: The terminal is 52 columns wide
+        when: The user opens the file finder, types a name and confirms
+        then: The finder fills the screen and the chosen file opens full screen
+  - id: BR-0c86e51
+    status: superseded
+    title: Icons stay visible on narrow terminals
+    rule: >-
+      On a terminal narrower than 100 columns, the file tree, statusline, file finder and rendered markdown use plain
+      Unicode or text labels instead of Nerd Font and MaterialFolders glyphs, so icons remain visible on devices whose
+      built-in fonts do not include private-use glyphs.
+    why: >-
+      The Herdr phone app only offers five built-in monospace fonts without Nerd Font fallback; the desktop private-use
+      icons showed as boxes or disappeared on the phone.
+    context: Technical decision in docs/decisions.md (D-31).
+    superseded_by: BR-103c68e
+    scenarios:
+      - title: Opening the tree on a phone
+        given: The terminal is 52 columns wide
+        when: The user opens the file tree
+        then: Folders and files show plain symbols and the rest of the icons are text labels

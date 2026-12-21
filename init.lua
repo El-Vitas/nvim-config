@@ -35,6 +35,8 @@ require("config.buffers") -- limit on open buffers (queue of 5)
 require("config.open").setup() -- images / PDF: system viewer + preview
 require("config.hidden").setup() -- single "hidden files" state (tree + telescope)
 require("config.servers").setup() -- language servers and Copilot, off until asked
+require("config.screen").setup() -- narrow-screen gutter and leader timeout
+require("config.terminal_size").setup() -- follow the PTY size in Herdr terminals
 
 -- Setup lazy.nvim
 require("lazy").setup({

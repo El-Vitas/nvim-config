@@ -110,6 +110,21 @@ rules:
         given: The split view is active and the focus is on the HEAD column
         when: The user switches to the normal view
         then: Both columns of the pair disappear and no window remains in diff mode
+  - id: BR-a8799c0
+    status: active
+    title: Split view falls back to inline on a narrow terminal
+    rule: >-
+      When the terminal is narrower than 100 columns, asking for the split view shows the inline view instead and tells
+      the user; cycling views skips split. If the terminal narrows while split is active, it switches to inline. At 100
+      columns or more split works as before.
+    why: Two columns of about 20 characters each cannot be read on a phone.
+    context: Technical decision in docs/decisions.md (D-30). Verified by tests/e2e/narrow.lua and tests/views/init_spec.lua.
+    supersedes: BR-5df955f
+    scenarios:
+      - title: Split requested on a phone
+        given: The terminal is 52 columns wide
+        when: The user presses <leader>rs
+        then: The inline view is shown and a short message explains the fallback
   - id: BR-b7435c0
     status: active
     title: Split reduces to one column when there is nothing to compare
@@ -279,6 +294,21 @@ rules:
         given: Review está en split sobre doc.md
         when: El usuario aprieta <leader>M
         then: Review pasa a la vista normal y queda el archivo crudo con su vista previa
+  - id: BR-5df955f
+    status: superseded
+    title: Split view falls back to inline on a narrow terminal
+    rule: >-
+      When the terminal is narrower than 80 columns, asking for the split view shows the inline view instead and tells
+      the user; cycling views skips split. If the terminal narrows while split is active, it switches to inline. At 80
+      columns or more split works as before.
+    why: Two columns of about 20 characters each cannot be read on a phone.
+    context: Technical decision in docs/decisions.md (D-30). Verified by tests/e2e/narrow.lua and tests/views/init_spec.lua.
+    superseded_by: BR-a8799c0
+    scenarios:
+      - title: Split requested on a phone
+        given: The terminal is 52 columns wide
+        when: The user presses <leader>rs
+        then: The inline view is shown and a short message explains the fallback
   - id: BR-9503d46
     status: superseded
     title: Cerrar o cambiar columnas del split nunca cierra Neovim

@@ -109,6 +109,44 @@ rules:
         given: The tree was never opened in the session
         when: The user presses <leader>e
         then: The tree opens in files mode
+  - id: BR-ee6c7c4
+    status: active
+    title: The tree gives way on a narrow terminal
+    rule: >-
+      When the terminal narrows below 100 columns, an open tree closes and comes back in the same mode when the terminal
+      is wide again. On a narrow terminal the file tree and the changes tree open full width, stay open when the
+      keyboard changes the height and close with q or <leader>e. <leader>s always changes mode and opens the tree,
+      alternating changed and all when the tree is closed; closing returns to the previous file. <leader>e opens the
+      tree in its last mode. Both shortcuts work inside the tree. A tree the user closed by hand is not reopened on
+      resize.
+    why: >-
+      The tree has a fixed width and left no room for the code on a phone. The shortcuts must stay usable from the phone
+      keyboard, including while the cursor is inside the tree.
+    context: >-
+      Technical decision in docs/decisions.md (D-27, D-29 and D-30). It builds on the mode rule: the tree comes back in
+      the mode it was in.
+    supersedes: BR-fcdda63
+    scenarios:
+      - title: Terminal shrinks and grows back
+        given: The tree is open in changes mode on a wide terminal
+        when: The terminal narrows to 60 columns and then widens to 142
+        then: The tree closes while narrow and opens again in changes mode
+      - title: Opened by hand on a narrow terminal
+        given: The terminal is 52 columns wide and the tree is closed
+        when: The user presses <leader>e and the keyboard changes the terminal height
+        then: The tree fills the screen, stays open, and the chosen file opens full screen
+      - title: Changes tree on a narrow terminal
+        given: The terminal is 52 columns wide and a file is open
+        when: The user presses <leader>s repeatedly and closes with q or <leader>e
+        then: Each press changes between changed and all and opens full screen; closing returns to the file
+      - title: Shortcuts inside the tree
+        given: The cursor is inside the tree
+        when: The user presses <leader>s or <leader>e
+        then: <leader>s changes the tree mode and <leader>e closes the tree and returns to the file
+      - title: Closed by hand
+        given: The tree is closed with <leader>e on a wide terminal
+        when: The terminal narrows and widens again
+        then: The tree stays closed
   - id: BR-f9fe5f2
     status: active
     title: The open-file marker reflects what is in view
@@ -186,6 +224,28 @@ rules:
         given: El árbol de cambios muestra c.ts por la base elegida
         when: El usuario cierra y reabre el árbol con <leader>e
         then: c.ts sigue apareciendo
+  - id: BR-282e573
+    status: superseded
+    title: The tree gives way on a narrow terminal
+    rule: >-
+      When the terminal is narrower than 100 columns the tree closes, and when it is wide again the tree comes back in
+      the same mode it had. A tree the user closed by hand is not reopened.
+    why: >-
+      The tree has a fixed width. On a phone it left a few columns for the code, so the editor looked as if it ignored
+      the size of the terminal.
+    context: >-
+      Technical decision in docs/decisions.md (D-27). It builds on the mode rule: the tree comes back in the mode it was
+      closed in.
+    superseded_by: BR-eab73a4
+    scenarios:
+      - title: Terminal shrinks and grows back
+        given: The tree is open in changes mode on a wide terminal
+        when: The terminal narrows to 60 columns and then widens to 142
+        then: The tree closes while narrow and opens again in changes mode
+      - title: Closed by hand
+        given: The tree is closed with <leader>e on a wide terminal
+        when: The terminal narrows and widens again
+        then: The tree stays closed
   - id: BR-53dca84
     status: superseded
     title: Abrir el árbol y cambiar de buffer no traban el editor
@@ -292,6 +352,34 @@ rules:
         given: El árbol nunca se abrió en la sesión
         when: El usuario aprieta <leader>e
         then: El árbol abre en modo archivos
+  - id: BR-eab73a4
+    status: superseded
+    title: The tree gives way on a narrow terminal
+    rule: >-
+      When the terminal narrows below 100 columns, an open tree closes and comes back in the same mode when the terminal
+      is wide again. On a narrow terminal the user can open the tree by hand and it fills the screen, stays open when
+      the keyboard changes the height, and closes when a file is chosen. A tree the user closed by hand is not reopened.
+    why: >-
+      The tree has a fixed width and left no room for the code on a phone. The tree is still useful on a phone to choose
+      a file, so it opens full width and returns to the file after choosing one.
+    context: >-
+      Technical decision in docs/decisions.md (D-27 and D-29). It builds on the mode rule: the tree comes back in the
+      mode it was in.
+    supersedes: BR-282e573
+    superseded_by: BR-fcdda63
+    scenarios:
+      - title: Terminal shrinks and grows back
+        given: The tree is open in changes mode on a wide terminal
+        when: The terminal narrows to 60 columns and then widens to 142
+        then: The tree closes while narrow and opens again in changes mode
+      - title: Opened by hand on a narrow terminal
+        given: The terminal is 52 columns wide and the tree is closed
+        when: The user presses <leader>e and the keyboard changes the terminal height
+        then: The tree fills the screen, stays open, and the chosen file opens full screen
+      - title: Closed by hand
+        given: The tree is closed with <leader>e on a wide terminal
+        when: The terminal narrows and widens again
+        then: The tree stays closed
   - id: BR-f542f58
     status: superseded
     title: Revelar el archivo actual sin cambiar de modo
@@ -307,3 +395,36 @@ rules:
         given: El árbol está en modo cambios y el archivo actual no tiene cambios
         when: El usuario aprieta <leader>E
         then: Aparece un aviso y el árbol sigue en modo cambios
+  - id: BR-fcdda63
+    status: superseded
+    title: The tree gives way on a narrow terminal
+    rule: >-
+      When the terminal narrows below 100 columns, an open tree closes and comes back in the same mode when the terminal
+      is wide again. On a narrow terminal the user can open the file tree or the changes tree by hand and it fills the
+      screen, stays open when the keyboard changes the height, and closes when a file is chosen. Closing the changes
+      tree returns to the previous file. A tree the user closed by hand is not reopened.
+    why: >-
+      The tree has a fixed width and left no room for the code on a phone. The tree is still useful on a phone to choose
+      a file, so it opens full width and returns to the file after choosing one.
+    context: >-
+      Technical decision in docs/decisions.md (D-27 and D-29). It builds on the mode rule: the tree comes back in the
+      mode it was in.
+    supersedes: BR-eab73a4
+    superseded_by: BR-ee6c7c4
+    scenarios:
+      - title: Terminal shrinks and grows back
+        given: The tree is open in changes mode on a wide terminal
+        when: The terminal narrows to 60 columns and then widens to 142
+        then: The tree closes while narrow and opens again in changes mode
+      - title: Opened by hand on a narrow terminal
+        given: The terminal is 52 columns wide and the tree is closed
+        when: The user presses <leader>e and the keyboard changes the terminal height
+        then: The tree fills the screen, stays open, and the chosen file opens full screen
+      - title: Changes tree on a narrow terminal
+        given: The terminal is 52 columns wide and a file is open
+        when: The user presses <leader>s, toggles changed and all with <leader>s, and presses <leader>e
+        then: Each tree fills the screen, the toggle keeps the tree open, and closing returns to the file
+      - title: Closed by hand
+        given: The tree is closed with <leader>e on a wide terminal
+        when: The terminal narrows and widens again
+        then: The tree stays closed
